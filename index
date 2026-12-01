@@ -1,0 +1,278 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旧広尾線 駅跡めぐり</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: sans-serif;
+  background: #f4f1e8;
+  color: #333;
+}
+header {
+  background: #315b48;
+  color: white;
+  text-align: center;
+  padding: 28px 15px;
+}
+header h1 { margin: 0 0 10px; font-size: 24px; }
+header p { margin: 0; font-size: 14px; }
+main {
+  max-width: 700px;
+  margin: auto;
+  padding: 16px;
+}
+.card {
+  background: white;
+  border-radius: 14px;
+  padding: 18px;
+  margin-bottom: 15px;
+  box-shadow: 0 2px 6px #0001;
+}
+.progress {
+  height: 15px;
+  background: #ddd;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #4b9672;
+  transition: .3s;
+}
+.station {
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.station h3 { margin: 0 0 6px; }
+.station p { font-size: 14px; line-height: 1.7; }
+.status {
+  font-size: 13px;
+  color: #777;
+}
+.done { color: #28764e; font-weight: bold; }
+button {
+  border: none;
+  border-radius: 9px;
+  padding: 12px 16px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.get {
+  background: #315b48;
+  color: white;
+  width: 100%;
+}
+.get:disabled {
+  background: #bbb;
+}
+.secondary {
+  background: #e8e8e8;
+  color: #333;
+}
+#complete {
+  display: none;
+  text-align: center;
+  background: #fff8dc;
+  border: 2px solid #c9a44c;
+}
+footer {
+  text-align: center;
+  color: #777;
+  font-size: 12px;
+  padding: 20px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🚂 旧広尾線 駅跡めぐり</h1>
+  <p>十勝の鉄路の記憶をたどるデジタルスタンプラリー</p>
+</header>
+
+<main>
+
+<div class="card">
+  <h2>スタンプ帳</h2>
+  <p id="count">0 / 6 駅達成</p>
+  <div class="progress">
+    <div class="progress-bar" id="bar"></div>
+  </div>
+  <p>各駅のQRコードを読み取ってスタンプを集めましょう。</p>
+</div>
+
+<div class="card" id="message" style="display:none">
+  <h2 id="stationTitle"></h2>
+  <p id="stationMessage"></p>
+</div>
+
+<div id="stations"></div>
+
+<div class="card" id="complete">
+  <h2>🎉 全駅達成！</h2>
+  <p>おめでとうございます！</p>
+  <p>旧広尾線の駅跡めぐりを達成しました。</p>
+  <h3>記念達成証</h3>
+  <p>旧広尾線 デジタルスタンプラリー</p>
+  <p id="date"></p>
+  <button class="secondary" onclick="window.print()">達成画面を印刷・保存</button>
+</div>
+
+<div class="card">
+  <button class="secondary" onclick="resetStamps()">スタンプをリセット</button>
+  <p style="font-size:12px;color:#777">
+    ※リセットすると取得したスタンプがすべて消えます。
+  </p>
+</div>
+
+</main>
+
+<footer>
+旧広尾線 駅跡めぐり
+</footer>
+
+<script>
+const stationList = [
+  {
+    id: "obihiro",
+    name: "帯広市",
+    station: "愛国駅",
+    description: "旧広尾線の始発側に位置する駅。鉄道の歴史と愛国の名で知られる場所です。"
+  },
+  {
+    id: "nakasatsunai",
+    name: "中札内村",
+    station: "中札内駅",
+    description: "村の歴史と旧広尾線の歩みをたどるスタンプ地点です。"
+  },
+  {
+    id: "s arabetsu".replace(" ", ""),
+    name: "更別村",
+    station: "更別駅",
+    description: "農業と地域の発展を支えた旧広尾線の歴史を紹介します。"
+  },
+  {
+    id: "makubetsu",
+    name: "幕別町（忠類地域）",
+    station: "忠類駅",
+    description: "忠類地域の鉄道の歴史をたどるスタンプ地点です。"
+  },
+  {
+    id: "taiki",
+    name: "大樹町",
+    station: "大樹駅",
+    description: "旧広尾線が町を結んだ時代の記憶をたどります。"
+  },
+  {
+    id: "hiroo",
+    name: "広尾町",
+    station: "広尾駅",
+    description: "旧広尾線の終着駅。鉄道と港町の歴史を紹介します。"
+  }
+];
+
+const KEY = "hirooLineStampData";
+
+function loadData() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)) || [];
+  } catch {
+    return [];
+  }
+}
+
+function saveData(data) {
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+
+function render() {
+  const collected = loadData();
+  const container = document.getElementById("stations");
+  container.innerHTML = "";
+
+  stationList.forEach(station => {
+    const isDone = collected.includes(station.id);
+
+    const div = document.createElement("div");
+    div.className = "station";
+
+    div.innerHTML = `
+      <h3>${station.name}・${station.station}</h3>
+      <p>${station.description}</p>
+      <p class="status ${isDone ? "done" : ""}">
+        ${isDone ? "✓ スタンプ取得済み" : "未取得"}
+      </p>
+      <button class="get" ${isDone ? "disabled" : ""}
+        onclick="collect('${station.id}')">
+        ${isDone ? "取得済み" : "スタンプを取得"}
+      </button>
+    `;
+
+    container.appendChild(div);
+  });
+
+  document.getElementById("count").textContent =
+    `${collected.length} / ${stationList.length} 駅達成`;
+
+  document.getElementById("bar").style.width =
+    (collected.length / stationList.length * 100) + "%";
+
+  if (collected.length === stationList.length) {
+    document.getElementById("complete").style.display = "block";
+    document.getElementById("date").textContent =
+      "達成日：" + new Date().toLocaleDateString("ja-JP");
+  } else {
+    document.getElementById("complete").style.display = "none";
+  }
+}
+
+function collect(id) {
+  const station = stationList.find(s => s.id === id);
+  if (!station) return;
+
+  let data = loadData();
+
+  if (!data.includes(id)) {
+    data.push(id);
+    saveData(data);
+  }
+
+  document.getElementById("message").style.display = "block";
+  document.getElementById("stationTitle").textContent =
+    "📍 " + station.station + " スタンプ取得！";
+  document.getElementById("stationMessage").textContent =
+    station.name + "のスタンプを取得しました。";
+
+  render();
+  window.scrollTo({top: 0, behavior: "smooth"});
+}
+
+function resetStamps() {
+  if (confirm("取得したスタンプをすべてリセットしますか？")) {
+    localStorage.removeItem(KEY);
+    document.getElementById("message").style.display = "none";
+    render();
+  }
+}
+
+// QRコードのURLに ?station=駅ID があれば取得
+const params = new URLSearchParams(location.search);
+const qrStation = params.get("station");
+
+if (qrStation && stationList.some(s => s.id === qrStation)) {
+  collect(qrStation);
+}
+
+render();
+</script>
+</body>
+</html>
